@@ -1,7 +1,7 @@
 Django==5.2.8
 djangorestframework==3.16.1
 django-cors-headers==4.9.0
-gunicorn==23.0.0
+gunicorn==27.0.1
 psycopg2-binary==2.9.11
 pgvector==0.4.1
 cryptography==46.0.3
