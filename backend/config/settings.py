@@ -259,11 +259,27 @@ if not DEBUG:
     SECURE_HSTS_PRELOAD = env_bool("SECURE_HSTS_PRELOAD", False)
 
 # Celery / Redis background processing. Tasks are acknowledged only after completion.
-# Railway and other managed Redis providers commonly expose REDIS_URL.
+# REDIS_URL must be a complete connection URL, not the Redis password/token by itself.
+# Railway's REDIS_URL reference normally resolves to redis://... or rediss://... .
 # Explicit Celery URLs take precedence; Docker Compose keeps its redis service defaults.
 redis_url = env_str("REDIS_URL")
 CELERY_BROKER_URL = env_str("CELERY_BROKER_URL", redis_url or "redis://redis:6379/0")
 CELERY_RESULT_BACKEND = env_str("CELERY_RESULT_BACKEND", redis_url or "redis://redis:6379/1")
+
+def validate_redis_connection_url(setting_name: str, value: str) -> str:
+    parsed = urlparse(value)
+    if parsed.scheme not in ("redis", "rediss") or not parsed.hostname:
+        raise ImproperlyConfigured(
+            f"{setting_name} must be a complete Redis URL beginning with "
+            "redis:// or rediss:// and containing a hostname. On Railway, set "
+            "REDIS_URL as a variable reference to the Redis service's REDIS_URL "
+            "(for example, ${{Redis.REDIS_URL}}), not to REDIS_PASSWORD or a token."
+        )
+    return value
+
+CELERY_BROKER_URL = validate_redis_connection_url("CELERY_BROKER_URL", CELERY_BROKER_URL)
+CELERY_RESULT_BACKEND = validate_redis_connection_url("CELERY_RESULT_BACKEND", CELERY_RESULT_BACKEND)
+
 CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
